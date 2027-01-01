@@ -2,6 +2,10 @@
 
 200 students. One free slot. Everybody presses in the same moment, and exactly one gets it.
 
+<a href="https://konsultimet.onrender.com"><img src="docs/live.svg" alt="Open the live site" width="330"></a>
+
+*The free server sleeps when nobody uses it, so the first page can need up to a minute to load. After that it is fast. No account needed.*
+
 ![200 little students run to one door, after a real race on the server](docs/race.webp)
 
 Konsultimet manages the consultation hours of professors. It began as a desktop program for a course about distributed systems at the University of Prishtina (Java sockets, JavaFX, SQLite). Now the same rules also run as a website, in Albanian and in English.
