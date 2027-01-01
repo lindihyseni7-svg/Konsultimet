@@ -80,3 +80,7 @@ The desktop program on Windows: put JavaFX into `JAVAFX_HOME`, a JDK into `JAVA_
 - The desktop protocol isn’t encrypted. Use it only in a network that you trust.
 - `synchronized` protects one server. With several servers only the index in the database would help.
 - On a free server the first visit takes up to a minute, and a race is slower.
+
+## License
+
+[MIT License](LICENSE). Created by [Arlind Hyseni](https://arlindhyseni.online).
