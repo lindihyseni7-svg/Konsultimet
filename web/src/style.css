@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "@fontsource-variable/familjen-grotesk";
+
+@theme {
+  --font-sans: "Familjen Grotesk Variable", system-ui, sans-serif;
+  --color-ink: #0d2a30; --color-soft: #48636a; --color-line: #cfdedf; --color-edge: #75898d; --color-air: #eaf3f3; --color-paper: #ffffff;
+  --color-teal: #0c4650; --color-teal-deep: #07333b; --color-teal-mid: #2a7f8c; --color-teal-pale: #d3e9ea; --color-sun: #ffd64a; --color-sun-deep: #f4c31c; --color-red: #b3261e; --color-red-pale: #fbe5e2;
+}
+@layer base {
+  html { color-scheme: light; scroll-behavior: smooth; }
+  body { background: var(--color-air); color: var(--color-ink); font-size: 17px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -.03em; line-height: 1; font-weight: 700; }
+  button, summary, select, label:has(input) { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .5; }
+  :focus-visible { outline: 3px solid var(--color-teal-mid); outline-offset: 2px; } .dark-part :focus-visible { outline-color: var(--color-sun); } ::selection { background: var(--color-sun); color: var(--color-ink); }
+}
+@utility wrap { width: min(100% - 32px, 1280px); margin-inline: auto; }
+@utility btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border-radius: 10px; padding: 0 20px; font-weight: 700; }
+@utility field { min-height: 44px; border-radius: 10px; border: 1.5px solid var(--color-edge); background: var(--color-paper); padding: 6px 12px; }
+@keyframes rise { from { opacity: 0; translate: 0 10px; } }
+@keyframes land { 0% { scale: .7; opacity: 0; } 60% { scale: 1.08; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition: none !important; scroll-behavior: auto !important; } }
