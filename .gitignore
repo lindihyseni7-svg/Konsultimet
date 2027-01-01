@@ -1,0 +1,9 @@
+target/
+out/
+node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+*.class
+*.db-shm
+*.db-wal
