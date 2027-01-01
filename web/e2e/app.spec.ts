@@ -20,6 +20,11 @@ test("book, wait in line, decline, and the next one gets the slot", async ({ pag
   await student.getByRole("button", { name: "Move", exact: true }).click(); await student.getByRole("button", { name: /Drita Berisha, free/ }).first().click(); await expect(there).toHaveAccessibleName(/free/);
 });
 
+test("a late answer for one person never lands in the calendar of another", async ({ page }) => {
+  const { student } = await open(page); await student.getByRole("button", { name: /Arben Krasniqi, free/ }).first().click(); await page.route(/user=3$/, async (route) => { await new Promise((done) => setTimeout(done, 700)); await route.continue(); });
+  await student.getByRole("button", { name: "Book it" }).click(); await page.waitForTimeout(200); await student.getByLabel("You are").selectOption({ label: "Jeta Kelmendi" }); await page.waitForTimeout(1200); await expect(student.getByRole("button", { name: /waiting for a yes/ })).toHaveCount(0);
+});
+
 test("publish and delete a slot, seen on a second device", async ({ page, browser }) => {
   const { professor } = await open(page), phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "sq-AL" })).newPage(); await phone.goto(page.url()); await expect(phone.getByRole("heading", { name: "Fakulteti yt i vogël" })).toBeVisible();
   await professor.getByRole("button", { name: /^New slot.*16:00/ }).first().click(); await professor.getByRole("button", { name: "Publish 30 minutes" }).click(); const mine = phone.getByRole("button", { name: /ora 16:00, Prof. Arben Krasniqi, i lirë/ }); await expect(mine).toBeVisible(); await clean(phone);
