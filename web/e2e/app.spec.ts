@@ -25,6 +25,10 @@ test("a late answer for one person never lands in the calendar of another", asyn
   await student.getByRole("button", { name: "Book it" }).click(); await page.waitForTimeout(200); await student.getByLabel("You are").selectOption({ label: "Jeta Kelmendi" }); await page.waitForTimeout(1200); await expect(student.getByRole("button", { name: /waiting for a yes/ })).toHaveCount(0);
 });
 
+test("an old link works again after the server has forgotten it", async ({ page }) => {
+  await page.goto("/demo/abcdef12345"); await expect(page.getByRole("region", { name: "Student" }).getByRole("button", { name: /free/ }).first()).toBeVisible();
+});
+
 test("publish and delete a slot, seen on a second device", async ({ page, browser }) => {
   const { professor } = await open(page), phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "sq-AL" })).newPage(); await phone.goto(page.url()); await expect(phone.getByRole("heading", { name: "Fakulteti yt i vogël" })).toBeVisible();
   await professor.getByRole("button", { name: /^New slot.*16:00/ }).first().click(); await professor.getByRole("button", { name: "Publish 30 minutes" }).click(); const mine = phone.getByRole("button", { name: /ora 16:00, Prof. Arben Krasniqi, i lirë/ }); await expect(mine).toBeVisible(); await clean(phone);
@@ -32,7 +36,7 @@ test("publish and delete a slot, seen on a second device", async ({ page, browse
 });
 
 test("the server refuses what a role may not do", async ({ page }) => {
-  await open(page); const code = page.url().split("/").at(-1)!, act = async (what: string, form: Record<string, string>) => (await page.request.post(`/api/worlds/${code}/${what}`, { form })).status(); expect(await act("publish", { user: "3", start: "2099-01-01T10:00", minutes: "30" })).toBe(409); expect(await act("book", { user: "1", id: "1" })).toBe(409); expect(await act("book", { user: "x", id: "1" })).toBe(400); expect(await act("wrong", { user: "3" })).toBe(400); await page.goto("/demo/none"); await expect(page.getByText("This demo is closed")).toBeVisible();
+  await open(page); const code = page.url().split("/").at(-1)!, act = async (what: string, form: Record<string, string>) => (await page.request.post(`/api/worlds/${code}/${what}`, { form })).status(); expect(await act("publish", { user: "3", start: "2099-01-01T10:00", minutes: "30" })).toBe(409); expect(await act("book", { user: "1", id: "1" })).toBe(409); expect(await act("book", { user: "x", id: "1" })).toBe(400); expect(await act("wrong", { user: "3" })).toBe(400); await page.goto("/demo/none"); await expect(page.getByText("This demo doesn’t exist")).toBeVisible();
 });
 
 for (const width of [1280, 390]) test(`pages are accessible and fit at ${width}, in both languages`, async ({ page }) => {

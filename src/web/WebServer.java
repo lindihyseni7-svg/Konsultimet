@@ -25,8 +25,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** E njëjta logjikë si në programin desktop (server.Service), por në shfletues. Pa asnjë librari për web. */
 public final class WebServer {
-    private static final int MOST_WORLDS = 120;
-    private static final long WORLD_LIFE = TimeUnit.HOURS.toMillis(2);
+    private static final int MOST_WORLDS = 300;
     private static final Map<String, String> TYPES = Map.of("html", "text/html; charset=utf-8", "js", "text/javascript; charset=utf-8", "css", "text/css; charset=utf-8", "svg", "image/svg+xml", "woff2", "font/woff2", "webp", "image/webp");
     private final Map<String, World> worlds = new ConcurrentHashMap<>();
     private final Map<String, Integer> asked = new ConcurrentHashMap<>();
@@ -56,13 +55,13 @@ public final class WebServer {
             while (true) {
                 Thread.sleep(60_000);
                 asked.clear();
-                worlds.values().removeIf(world -> {
-                    boolean isOld = System.currentTimeMillis() - world.used > WORLD_LIFE;
-                    if (isOld) {
-                        world.close();
+                for (World world : worlds.values()) {
+                    try {
+                        world.renew(java.time.LocalDate.now());   // pas mesnatës edhe faqet e hapura marrin ditën e re
+                    } catch (SQLException problem) {
+                        problem.printStackTrace();
                     }
-                    return isOld;
-                });
+                }
             }
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
@@ -97,6 +96,22 @@ public final class WebServer {
         }
     }
 
+    /** Nuk ka afat. Vetëm kur bëhen shumë, hiqet ai që nuk është përdorur më së gjati. */
+    private synchronized World open(String code) throws IOException, SQLException {
+        World world = worlds.get(code);
+        if (world != null) {
+            return world;
+        }
+        if (worlds.size() >= MOST_WORLDS) {
+            World oldest = worlds.values().stream().filter(one -> one.watchers.isEmpty()).min(java.util.Comparator.comparingLong(one -> one.used)).orElseThrow(() -> new BusinessException("Ka shumë vizitorë tani. Provo përsëri më vonë."));
+            worlds.remove(oldest.code);
+            oldest.close();
+        }
+        world = new World(code);
+        worlds.put(code, world);
+        return world;
+    }
+
     private void api(HttpExchange exchange, String[] path) throws IOException, SQLException {
         boolean isPost = exchange.getRequestMethod().equals("POST");
         Map<String, String> query = form(exchange.getRequestURI().getRawQuery());
@@ -119,17 +134,17 @@ public final class WebServer {
             throw new IllegalArgumentException(path[0]);
         }
         if (path.length == 1 && isPost) {
-            if (worlds.size() >= MOST_WORLDS) {
-                throw new BusinessException("Ka shumë vizitorë tani. Provo përsëri më vonë.");
-            }
-            World world = new World();
-            worlds.put(world.code, world);
-            answer(exchange, 200, Map.of("code", world.code));
+            answer(exchange, 200, Map.of("code", open(World.newCode()).code));
             return;
         }
-        World world = path.length > 1 ? worlds.get(path[1]) : null;
+        if (path.length < 2 || !path[1].matches("[0-9a-z]{10,12}")) {
+            throw new BusinessException("Kjo demo nuk ekziston. Hap një të re.");
+        }
+        World world = worlds.get(path[1]);
         if (world == null) {
-            throw new BusinessException("Kjo demo është mbyllur. Hap një të re.");
+            // Serveri është rindezur: i njëjti link hap përsëri një fakultet, me terminë të rinj.
+            slowDown(exchange, 5);
+            world = open(path[1]);
         }
         world.used = System.currentTimeMillis();
         if (path.length == 2) {
