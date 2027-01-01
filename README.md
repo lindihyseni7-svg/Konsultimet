@@ -27,7 +27,7 @@ The times and the winners come from the run. Without protection the result is di
 - **Rules.** At most three active bookings. Students cancel or move until two hours before. Slots of one professor can’t overlap.
 - **Answers.** Professors confirm or decline, and both sides get a notice. Bookings can be saved as `.ics`.
 
-Each visitor of the demo gets a small faculty with an own database. The link works on a second device. It is deleted after two hours.
+Each visitor of the demo gets a small faculty with an own database. The link works on a second device. Its calendar moves with the date: past days leave, and there are always slots for the next five working days.
 
 ## How it works
 
@@ -76,7 +76,7 @@ The desktop program on Windows: put JavaFX into `JAVAFX_HOME`, a JDK into `JAVA_
 ## What it can’t do
 
 - The website is a demo without accounts. Everybody with the link can act as any person in that little faculty.
-- Its data is temporary, and gone when the server starts again.
+- Its bookings are kept only while the server runs. After a restart the same link opens a fresh calendar.
 - The desktop protocol isn’t encrypted. Use it only in a network that you trust.
 - `synchronized` protects one server. With several servers only the index in the database would help.
 - On a free server the first visit takes up to a minute, and a race is slower.
