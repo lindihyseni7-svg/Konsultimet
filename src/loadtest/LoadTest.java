@@ -1,4 +1,4 @@
-package tests;
+package loadtest;
 
 import client.NetClient;
 import common.Response;

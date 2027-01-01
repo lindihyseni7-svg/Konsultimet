@@ -10,7 +10,7 @@ if not exist lib\*.jar (
 
 echo Po kompilohet...
 if exist out rmdir /s /q out
-%JDK%\javac -d out --module-path %FX% --add-modules javafx.controls -sourcepath src src\client\ClientApp.java src\server\ServerMain.java src\tests\LoadTest.java
+%JDK%\javac -d out --module-path %FX% --add-modules javafx.controls -sourcepath src src\client\ClientApp.java src\server\ServerMain.java src\loadtest\LoadTest.java
 if errorlevel 1 (
     echo.
     echo GABIM NE KOMPILIM - shih mesazhet siper.
