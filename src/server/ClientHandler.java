@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
 
 /** Shërben një klient (Runnable i ekzekutuar nga ExecutorService). Pas LOGIN, lidhja mban përdoruesin. */
 public class ClientHandler implements Runnable {
+    /** Nga rrjeti pranohen vetëm klasat e protokollit, kurrë objekte të tjera. */
+    private static final ObjectInputFilter ALLOWED = ObjectInputFilter.Config.createFilter(
+            "maxbytes=20000;maxdepth=6;maxarray=20;common.*;java.lang.*;java.time.*;!*");
     private final Socket socket;
     private final Service service;
     private User user;   // null derisa klienti të kyçet
@@ -31,6 +34,7 @@ public class ClientHandler implements Runnable {
             out.flush();
             socket.setSoTimeout(10 * 60 * 1000);   // 10 min pa aktivitet -> mbyllet
             ObjectInputStream in = new ObjectInputStream(socket.getInputStream());
+            in.setObjectInputFilter(ALLOWED);
             while (true) {
                 Object o = in.readObject();
                 Response resp = o instanceof Request req ? handle(req) : Response.error("Mesazh i pavlefshëm.");
@@ -66,6 +70,7 @@ public class ClientHandler implements Runnable {
                 case "CANCEL":   service.cancel(user, (int) a[0]); return Response.ok("Rezervimi u anulua.", null);
                 // vetëm studenti
                 case "BOOK":     need("STUDENT"); return Response.ok("Rezervimi u krye, pret konfirmimin.", service.book(user, (int) a[0]));
+                case "WAIT":     need("STUDENT"); service.wait(user, (int) a[0], (boolean) a[1]); return Response.ok("Lista e pritjes u ndryshua.", null);
                 case "CHANGE":   need("STUDENT"); service.change(user, (int) a[0], (int) a[1]); return Response.ok("Rezervimi u zhvendos.", null);
                 // vetëm profesori
                 case "PUBLISH":  need("PROFESSOR"); return Response.ok("Termini u publikua.", service.publish(user, (LocalDateTime) a[0], (int) a[1]));

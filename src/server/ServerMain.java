@@ -10,8 +10,9 @@ import java.util.concurrent.Executors;
 /** Serveri (proces i veçantë): pranon lidhje dhe çdo klient e jep te një thread i ExecutorService. */
 public class ServerMain {
     public static void main(String[] args) throws Exception {
-        Database.init();
-        Service service = new Service();
+        Database db = new Database("konsultimet.db");
+        db.init();
+        Service service = new Service(db);
         ExecutorService pool = Executors.newFixedThreadPool(50);
         try (ServerSocket server = new ServerSocket(Request.PORT)) {
             System.out.println("Serveri po dëgjon në portin " + Request.PORT + " ...");
