@@ -35,7 +35,7 @@ public class Service {
     /** Thirret pas çdo ndryshimi të kalendarit; serveri web e përdor për t'ua çuar lajmin shfletuesve. */
     public void onChange(Runnable listener) { listeners.add(listener); }
 
-    private void changed() {
+    public void changed() {
         version.incrementAndGet();
         listeners.forEach(Runnable::run);
     }

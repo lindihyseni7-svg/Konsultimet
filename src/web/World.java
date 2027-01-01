@@ -11,6 +11,7 @@ import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,51 +23,93 @@ import server.BusinessException;
 import server.Database;
 import server.Service;
 
-/** Një fakultet i vogël vetëm për një vizitor: databaza e vet, dy profesorë, dhjetë studentë. Fshihet pas dy orësh. */
+/** Një fakultet i vogël vetëm për një vizitor: databaza e vet, dy profesorë, dhjetë studentë. Kalendari ecën vetë bashkë me datën. */
 public final class World {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String[] NAMES = {"Arta Gashi", "Besnik Hoxha", "Dafina Krasniqi", "Erion Berisha", "Flaka Morina", "Genti Shala", "Hana Bytyqi", "Ilir Thaçi", "Jeta Kelmendi", "Liridon Rexha"};
-    public final String code = Long.toString(RANDOM.nextLong(1L << 50, 1L << 60), 36);
+    public final String code;
     public final Service service;
     public final List<BlockingQueue<Long>> watchers = new CopyOnWriteArrayList<>();
     public volatile long used = System.currentTimeMillis();
     private final Path folder;
     private final Database db;
+    private final List<User> students = new ArrayList<>();
+    private final List<User> professors;
+    private LocalDate renewed, filled;
+    private int days, turn = 1;
 
-    public World() throws IOException, SQLException {
+    public static String newCode() {
+        return Long.toString(RANDOM.nextLong(1L << 50, 1L << 60), 36);
+    }
+
+    public World(String code) throws IOException, SQLException {
+        this.code = code;
         folder = Files.createTempDirectory("konsultimet");
         db = new Database(folder.resolve("bota.db").toString());
         db.query("PRAGMA journal_mode=WAL");
         db.createTables();
         service = new Service(db);
         // Në botën e demos nuk hyhet me fjalëkalim, prandaj "!" nuk përputhet me asnjë.
-        int arben = db.addUser("prof1", "!", "PROFESSOR", "Prof. Arben Krasniqi");
-        int drita = db.addUser("prof2", "!", "PROFESSOR", "Prof. Drita Berisha");
-        List<User> students = new ArrayList<>();
+        professors = List.of(user(db.addUser("prof1", "!", "PROFESSOR", "Prof. Arben Krasniqi")), user(db.addUser("prof2", "!", "PROFESSOR", "Prof. Drita Berisha")));
         for (int i = 0; i < NAMES.length; i++) {
             students.add(new User(db.addUser("stud" + (i + 1), "!", "STUDENT", NAMES[i]), NAMES[i], "STUDENT"));
         }
-        LocalDate day = LocalDate.now();
-        int turn = 1;
-        for (int open = 0; open < 5; ) {
+        renew(LocalDate.now());
+        db.update("UPDATE notifications SET is_read=1");
+        service.onChange(() -> watchers.forEach(one -> one.add(service.version())));
+    }
+
+    /** Ditët e kaluara hiqen dhe shtohen të reja, që para vizitorit të ketë gjithmonë pesë ditë pune. */
+    public synchronized void renew(LocalDate today) throws SQLException {
+        if (today.equals(renewed)) {
+            return;
+        }
+        renewed = today;
+        String past = "(SELECT id FROM slots WHERE start_time < ?)", start = today.atStartOfDay().toString();
+        db.update("DELETE FROM waiting WHERE slot_id IN " + past, start);
+        db.update("DELETE FROM bookings WHERE slot_id IN " + past, start);
+        db.update("DELETE FROM slots WHERE start_time < ?", start);
+        LocalDate day = today;
+        for (int ahead = 0; ahead < 5; ) {
             day = day.plusDays(1);
             if (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) {
                 continue;
             }
-            for (int hour : open % 2 == 0 ? new int[]{10, 11, 13} : new int[]{9, 12, 14}) {
-                int slot = db.addSlot(open % 2 == 0 ? arben : drita, day.atTime(hour, 0));
-                if ((hour + open) % 3 == 1) {
-                    int booking = service.book(students.get(turn++ % 9 + 1), slot);
-                    if (turn % 2 == 0) {
-                        service.decide(user(open % 2 == 0 ? arben : drita), booking, true);
-                    }
-                }
+            ahead++;
+            // Një ditë mbushet vetëm një herë, që terminët e fshirë nga profesori të mos kthehen.
+            if (filled == null || day.isAfter(filled)) {
+                fill(day);
+                filled = day;
             }
-            db.addSlot(open % 2 == 0 ? drita : arben, day.atTime(15, 0));
-            open++;
         }
-        db.update("UPDATE notifications SET is_read=1");
-        service.onChange(() -> watchers.forEach(one -> one.add(service.version())));
+        service.changed();
+    }
+
+    private void fill(LocalDate day) throws SQLException {
+        User first = professors.get(days % 2), second = professors.get((days + 1) % 2);
+        for (int hour : days % 2 == 0 ? new int[]{10, 11, 13} : new int[]{9, 12, 14}) {
+            add(first, day, hour, (hour + days % 5) % 3 == 1);
+        }
+        add(second, day, 15, false);
+        days++;
+    }
+
+    private void add(User professor, LocalDate day, int hour, boolean isTaken) throws SQLException {
+        // Në atë orë mund të ketë publikuar tashmë diçka vizitori.
+        if (!db.query("SELECT 1 FROM slots WHERE professor_id=? AND deleted=0 AND start_time < ? AND end_time > ?", professor.id(), day.atTime(hour, 30).toString(), day.atTime(hour, 0).toString()).isEmpty()) {
+            return;
+        }
+        int slot = db.addSlot(professor.id(), day.atTime(hour, 0));
+        if (isTaken) {
+            try {
+                int booking = service.book(students.get(turn++ % 9 + 1), slot);
+                if (turn % 2 == 0) {
+                    service.decide(professor, booking, true);
+                }
+            } catch (BusinessException full) {
+                // Ky student i ka tashmë tre rezervime, prandaj termini mbetet i lirë.
+            }
+        }
     }
 
     public User user(int id) throws SQLException {
@@ -79,6 +122,7 @@ public final class World {
 
     /** Gjithçka që një njeri sheh në ekran. */
     public Map<String, Object> view(int id) throws SQLException {
+        renew(LocalDate.now());
         User me = user(id);
         List<Object> people = new ArrayList<>();
         for (Object[] row : db.query("SELECT id, full_name, role FROM users ORDER BY id")) {
@@ -89,6 +133,9 @@ public final class World {
         service.waiting(id).forEach(row -> waiting.put(((Number) row[0]).intValue(), row));
         List<Object> slots = new ArrayList<>();
         for (Slot slot : service.slots(null)) {
+            if (!slot.booked() && slot.start().isBefore(LocalDateTime.now())) {
+                continue;   // kaloi pa e marrë askush
+            }
             Map<String, Object> one = new LinkedHashMap<>();
             one.put("id", slot.id());
             one.put("professorId", slot.professorId());
